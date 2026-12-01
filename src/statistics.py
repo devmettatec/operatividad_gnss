@@ -1,37 +1,45 @@
 import numpy as np
 from scipy.stats import chi2
 
+PUNTOS_REFERENCIA = {
+    "PA-01": {"northing": 8661947.0936, "easting": 280978.7083},
+    "PA-02": {"northing": 8661940.9807, "easting": 280979.3963},
+    "PA-03": {"northing": 8661942.7023, "easting": 280988.1545},
+}
+
 def calcular_residuos(data, coord):
-    """Calcula residuos y suma de residuos al cuadrado para una coordenada"""
+    """Calcula residuos y suma de residuos al cuadrado para una coordenada."""
     media = data[coord].mean()
     data[f"residuo_{coord}"] = media - data[coord]
     data[f"R_{coord[0].upper()}2"] = data[f"residuo_{coord}"] ** 2
     return data[f"R_{coord[0].upper()}2"].sum()
 
 def calcular_std_por_dimension(sum_r2, gl):
-    """Calcula la desviación estándar para una dimensión"""
+    """Calcula la desviación estándar para una dimensión."""
     return np.sqrt(sum_r2 / gl)
 
 def calcular_umbral_iso(sigma_fabrica, gl, confianza=0.95):
-    """Calcula el umbral ISO según chi-cuadrado"""
+    """Calcula el umbral ISO según chi-cuadrado."""
     chi_val = chi2.ppf(confianza, gl)
     return sigma_fabrica * np.sqrt(chi_val / gl)
 
 def calcular_estadisticas(df1, df2, sigma_fab_xy, sigma_fab_z, nro_rovers):
-    """Calcula todas las estadísticas necesarias para la evaluación ISO"""
+    """Calcula todas las estadísticas necesarias para la evaluación ISO."""
     resultados = {}
-    if 'code' in df1.columns:
-        col_id='code'
-    elif 'description' in df1.columns:
-        col_id='description'
+
+    if 'code' in df1.columns and not df1['code'].dropna().empty:
+        col_id = 'code'
+    elif 'description' in df1.columns and not df1['description'].dropna().empty:
+        col_id = 'description'
     else:
         raise ValueError("Contactar con I+D (J.Aguero) por error no identificado en el DataFrame")
+
     serie_id = df1[col_id].dropna().astype(str).str.strip()
     if serie_id.empty:
-        raise ValueError(
-            f"La columna '{col_id}' no contiene datos válidos.")
-    n_series = df1['code'].nunique()
-    n_obs_por_serie = df1['code'].value_counts().iloc[0]
+        raise ValueError(f"La columna '{col_id}' no contiene datos válidos.")
+
+    n_series = serie_id.nunique()
+    n_obs_por_serie = serie_id.value_counts().iloc[0]
     resultados['gl'] = (n_series * n_obs_por_serie - 1) * nro_rovers
 
     # Cálculo de residuos
@@ -53,7 +61,32 @@ def calcular_estadisticas(df1, df2, sigma_fab_xy, sigma_fab_z, nro_rovers):
     resultados['umbral_z'] = calcular_umbral_iso(sigma_fab_z, resultados['gl'])
 
     # Evaluación
-    resultados['aprobado'] = (resultados['s_xy'] <= resultados['umbral_xy'] and 
-                             resultados['sh_corregido'] <= resultados['umbral_z'])
-    
+    resultados['aprobado'] = (
+        resultados['s_xy'] <= resultados['umbral_xy']
+        and resultados['sh_corregido'] <= resultados['umbral_z']
+    )
+
     return resultados
+
+def calcular_exactitud(df, punto_ref, tolerancia_xy=0.004):
+    """Compara el promedio medido (Norte y Este) contra el punto de referencia conocido."""
+    ref = PUNTOS_REFERENCIA[punto_ref]
+
+    prom_n = df["northing"].mean()
+    prom_e = df["easting"].mean()
+
+    delta_n = prom_n - ref["northing"]
+    delta_e = prom_e - ref["easting"]
+    error_2d = np.sqrt(delta_n**2 + delta_e**2)
+
+    return {
+        "punto": punto_ref,
+        "ref_n": ref["northing"],
+        "ref_e": ref["easting"],
+        "prom_n": prom_n,
+        "prom_e": prom_e,
+        "delta_n": delta_n,
+        "delta_e": delta_e,
+        "error_2d": error_2d,
+        "cumple": error_2d <= tolerancia_xy,
+    }
