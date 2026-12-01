@@ -1,9 +1,10 @@
 import matplotlib.pyplot as plt
 import streamlit as st
 import numpy as np
+import pandas as pd
 
 def generar_graficos(df1, df2):
-    """Genera gráficos comparativos para los dos datasets"""
+    """Genera gráficos comparativos para los dos datasets."""
     fig, axs = plt.subplots(6, 1, figsize=(9, 15))
     datasets = [(df1, "PA01"), (df2, "PA02")]
     coords = ['easting', 'northing', 'altitude']
@@ -30,19 +31,19 @@ def generar_graficos(df1, df2):
     plt.close(fig)
 
 def mostrar_resultados(resultados, serie):
-    """Muestra los resultados de la evaluación en Streamlit"""
-    st.subheader(f"Resultados para equipo {serie}")
-    
+    """Muestra los resultados de la evaluación ISO en Streamlit."""
+    st.subheader(f"Resultados de Precisión ISO 17123-8 - Equipo {serie}")
+
     col1, col2 = st.columns(2)
     with col1:
         st.metric("Grados de libertad", resultados['gl'])
         st.metric("Desviación estándar XY", f"{resultados['s_xy']:.5f} m")
         st.metric("Desviación estándar Z", f"{resultados['sh_corregido']:.5f} m")
-    
+
     with col2:
         st.metric("Umbral ISO XY", f"{resultados['umbral_xy']:.5f} m")
         st.metric("Umbral ISO Z", f"{resultados['umbral_z']:.5f} m")
-    
+
     if resultados['aprobado']:
         st.success("✅ El equipo APRUEBA la certificación ISO 17123-8.")
     else:
@@ -51,3 +52,28 @@ def mostrar_resultados(resultados, serie):
             st.error("STD Horizontal ISO excede el umbral permitido.")
         if resultados['sh_corregido'] > resultados['umbral_z']:
             st.error("STD Vertical ISO excede el umbral permitido.")
+
+def mostrar_exactitud(exactitud_1, exactitud_2, tolerancia_xy):
+    """Muestra la tabla comparativa de exactitud planimétrica (Norte y Este)."""
+    st.subheader("Evaluación de Exactitud Planimétrica (Coordenadas Conocidas)")
+
+    filas = []
+    for ex in [exactitud_1, exactitud_2]:
+        filas.append({
+            "Punto": ex["punto"],
+            "Norte Ref (m)": f"{ex['ref_n']:.4f}",
+            "Norte Prom (m)": f"{ex['prom_n']:.4f}",
+            "ΔN (m)": f"{ex['delta_n']:+.4f}",
+            "Este Ref (m)": f"{ex['ref_e']:.4f}",
+            "Este Prom (m)": f"{ex['prom_e']:.4f}",
+            "ΔE (m)": f"{ex['delta_e']:+.4f}",
+            "Error 2D (m)": f"{ex['error_2d']:.4f}",
+            "Estado": "✅ Cumple" if ex["cumple"] else "❌ Excede",
+        })
+
+    st.dataframe(pd.DataFrame(filas), use_container_width=True, hide_index=True)
+
+    if exactitud_1["cumple"] and exactitud_2["cumple"]:
+        st.success(f"✅ Exactitud planimétrica conforme (Error 2D ≤ {tolerancia_xy*1000:.1f} mm en ambos puntos).")
+    else:
+        st.error(f"❌ Uno o más puntos exceden la tolerancia de exactitud de {tolerancia_xy*1000:.1f} mm.")
