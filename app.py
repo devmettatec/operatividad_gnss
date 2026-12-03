@@ -25,20 +25,29 @@ def main():
             step=0.001,
             format="%.3f"
         )
-        tolerancia_exactitud = st.number_input(
-            "Tolerancia de exactitud 2D (m)",
-            value=0.004,
-            step=0.001,
-            format="%.3f"
-        )
+
+        st.divider()
+        evaluar_exactitud = st.checkbox("Incluir evaluación de exactitud", value=False)
+
+        if evaluar_exactitud:
+            tolerancia_exactitud = st.number_input(
+                "Tolerancia de exactitud 2D (m)",
+                value=0.004,
+                step=0.001,
+                format="%.3f"
+            )
 
         st.header("Carga de archivos")
-        lista_puntos = list(PUNTOS_REFERENCIA.keys())
-        punto_1 = st.selectbox("Punto de referencia 1", lista_puntos, index=0)
-        archivo_pa01 = st.file_uploader(f"Archivo CSV de {punto_1}", type="csv")
+        if evaluar_exactitud:
+            lista_puntos = list(PUNTOS_REFERENCIA.keys())
+            punto_1 = st.selectbox("Punto de referencia 1", lista_puntos, index=0)
+            archivo_pa01 = st.file_uploader(f"Archivo CSV de {punto_1}", type="csv")
 
-        punto_2 = st.selectbox("Punto de referencia 2", lista_puntos, index=1)
-        archivo_pa02 = st.file_uploader(f"Archivo CSV de {punto_2}", type="csv")
+            punto_2 = st.selectbox("Punto de referencia 2", lista_puntos, index=1)
+            archivo_pa02 = st.file_uploader(f"Archivo CSV de {punto_2}", type="csv")
+        else:
+            archivo_pa01 = st.file_uploader("Archivo CSV de PA01", type="csv")
+            archivo_pa02 = st.file_uploader("Archivo CSV de PA02", type="csv")
 
     if archivo_pa01 and archivo_pa02:
         df1 = cargar_csv(archivo_pa01)
@@ -46,14 +55,15 @@ def main():
 
         if validar_dataframes(df1, df2):
             resultados = calcular_estadisticas(df1, df2, sigma_fab_xy, sigma_fab_z, nro_rovers)
-            exactitud_1 = calcular_exactitud(df1, punto_1, tolerancia_exactitud)
-            exactitud_2 = calcular_exactitud(df2, punto_2, tolerancia_exactitud)
 
             st.divider()
             mostrar_resultados(resultados, serie)
 
-            st.divider()
-            mostrar_exactitud(exactitud_1, exactitud_2, tolerancia_exactitud)
+            if evaluar_exactitud:
+                exactitud_1 = calcular_exactitud(df1, punto_1, tolerancia_exactitud)
+                exactitud_2 = calcular_exactitud(df2, punto_2, tolerancia_exactitud)
+                st.divider()
+                mostrar_exactitud(exactitud_1, exactitud_2, tolerancia_exactitud)
 
             st.divider()
             generar_graficos(df1, df2)
